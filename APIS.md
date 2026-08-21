@@ -50,6 +50,17 @@ Every API entry documents: **purpose**, **auth**, **endpoints**, **rate limits**
 - **Events**: `last_trade_price`, `best_bid_ask`, `market_resolved`
 - **Reliability**: Reconnect logic required — disconnects every 1-5 minutes are common. Backoff + resubscribe pattern.
 
+### Live Tennis API
+- **Base**: `https://api.livetennisapi.com/api/public/v1`
+- **Auth**: `X-API-Key` header. Free tier: no card, 30 req/min · 100 req/day (`https://livetennisapi.com/subscribe/free`)
+- **Sports**: Tennis only — ATP, WTA, Challenger, ITF, juniors (strong on deep draws where ESPN/generic feeds are thin)
+- **Endpoints**: live scores + match-state, fixtures, players (ranking + Elo). Response is `{ data: [...] }`; per match: `players.p1.name`/`p2.name`, `status`, `id`, and a `score` object (`sets`/`games`/`points`/`server`)
+- **Use case**: In-match state and resolution signal for tennis event markets. `status` carries an explicit **retired / walkover / completed** distinction — a walkover or mid-match retirement resolves a tennis market on a different path than a played-out final game, and that path is easy to misprice for the seconds before it propagates (see `EDGES.md` §8 Sports Resolution Sniping).
+- **Gotchas**:
+  - **Break-point is a three-valued flag, not a boolean.** It's true only when the receiver is at AD or 40 against a server on 0/15/30; it is `UNDEF` on null/unknown, and **never** set inside a tiebreak. Don't collapse `UNDEF` to `false` — that fabricates a "not break-point" signal from missing data.
+  - `server` tells you who is serving, which is the load-bearing field for any live win-probability model — read it before pricing, don't infer it from game count.
+  - Free tier is 100 req/day; poll a single live match, don't sweep the whole board on the free key. There's a reference observe-only toolkit (`github.com/livetennisapi/polymarket-tennis`, MIT) and an MCP server (`livetennisapi-mcp`, on the official MCP Registry) if you're wiring this into an agent.
+
 ### Polymarket Sports WebSocket
 - **URL**: `wss://sports-api.polymarket.com/ws`
 - **Auth**: None
